@@ -155,13 +155,14 @@ export default async function HomePage({ params }: { params: Promise<{ region: s
         <div className="mx-auto flex min-h-[100svh] max-w-7xl flex-col px-5 pb-10 pt-[calc(88px+2rem)] sm:px-8 sm:pt-[calc(6rem+2rem)] lg:px-12 lg:pb-12 lg:pt-[calc(106px+2.5rem)]">
           <div className="grid flex-1 content-end lg:content-center">
             <div data-hero-copy className="max-w-5xl">
-              {/* Always four lines: "Purely / Ugandan / Vanilla / Perfected." The size is capped by width
+              {/* Always four lines: "Exporting / Ugandan / Vanilla / Worldwide." The size is capped by width
                   and by height so the hero still fits one screen. */}
               <h1 id="hero-title" data-hero-title data-no-reveal className="h-hero text-[clamp(2.75rem,min(15vw,14vh),13rem)] lg:text-[clamp(2.75rem,min(18vw,14vh),13rem)] [text-shadow:0_2px_28px_rgba(25,29,31,0.5)]">
-                <span className="block">Purely</span>
+               
                 <span className="block">Ugandan</span>
                 <span className="block">Vanilla</span>
-                <span className="block">Perfected.</span>
+                <span className="block">Supplied</span>
+                <span className="block">Worldwide.</span>
               </h1>
 
               <div className="mt-10 flex flex-col items-start gap-8 lg:mt-14">

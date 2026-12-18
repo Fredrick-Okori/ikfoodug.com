@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from "react";
 import { X, Loader2, CheckCircle2 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
 import { useRegion } from "./RegionProvider";
 import { setSmoothScrollPaused } from "./SmoothScroll";
 
@@ -62,6 +61,8 @@ export default function OrderDrawer({ open, onClose }: Props) {
   const [form, setForm] = useState(regionForm);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const honeypot = useRef<HTMLInputElement>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof typeof initialForm, string>>>({});
   const firstInput = useRef<HTMLInputElement>(null);
 
@@ -110,25 +111,22 @@ export default function OrderDrawer({ open, onClose }: Props) {
     const errs = validate();
     if (Object.keys(errs).length > 0) { setErrors(errs); return; }
     setErrors({});
+    setSendError("");
     setSubmitting(true);
-    const { error } = await supabase.from("orders").insert({
-      name: form.name,
-      email: form.email,
-      phone: form.phone,
-      country: form.country,
-      product: form.product,
-      is_sample: form.isSample,
-      quantity: form.quantity,
-      unit: form.unit,
-      date_needed: form.dateNeeded || null,
-      // The column defaults to "ug", so Uganda orders keep working before the region migration runs.
-      ...(region.code !== "ug" && { region: region.code }),
-    });
-    setSubmitting(false);
-    if (!error) {
-      setSubmitted(true);
-    } else {
-      console.error("Order submission error:", error.message);
+    // Saved and emailed to the IK Food inbox by app/api/orders.
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, region: region.code, website: honeypot.current?.value ?? "" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) setSubmitted(true);
+      else setSendError(data.error || "We couldn't send your order. Please try again.");
+    } catch {
+      setSendError(`We couldn't send your order. Please check your connection, or email ${region.email}.`);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -186,6 +184,8 @@ export default function OrderDrawer({ open, onClose }: Props) {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+              {/* Spam trap: hidden from people, often filled in by bots. */}
+              <input ref={honeypot} type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-px w-px opacity-0" />
               <div>
                 <label htmlFor="order-name" className={labelCls}>Full Name</label>
                 <input
@@ -338,6 +338,8 @@ export default function OrderDrawer({ open, onClose }: Props) {
                   "Submit order request"
                 )}
               </button>
+
+              {sendError && <p role="alert" className="text-center text-sm text-red-400">{sendError}</p>}
 
               <p className="text-center text-white/25 text-xs pb-4">
                 Our team will follow up within 24 hours.

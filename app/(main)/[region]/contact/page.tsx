@@ -1,10 +1,9 @@
 "use client";
 import React from "react";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRegion } from "@/components/RegionProvider";
 import PageHero from "@/components/PageHero";
-import { supabase } from "@/lib/supabase";
 import { localize } from "@/lib/localize";
 
 const enquiryTypes = (region: string) => [
@@ -27,6 +26,8 @@ export default function ContactPage() {
     { label: "Hours",    value: `${region.hours.days} · ${region.hours.time}`, href: null, sub: region.hours.timezone },
   ];
   const [state, setState] = useState<State>("idle");
+  const [sendError, setSendError] = useState("");
+  const honeypot = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({
     name: "", email: "", company: "", phone: "", enquiryType: "", message: "",
   });
@@ -37,20 +38,23 @@ export default function ContactPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setState("sending");
-    const { error } = await supabase.from("enquiries").insert({
-      name: form.name,
-      email: form.email,
-      company: form.company || null,
-      phone: form.phone || null,
-      enquiry_type: form.enquiryType,
-      message: form.message,
-      // The column defaults to "ug", so Uganda enquiries keep working before the region migration runs.
-      ...(region.code !== "ug" && { region: region.code }),
-    });
-    if (!error) {
-      setState("success");
-    } else {
-      console.error("Enquiry submission error:", error.message);
+    setSendError("");
+    // Saved and emailed to the IK Food inbox by app/api/enquiries.
+    try {
+      const res = await fetch("/api/enquiries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, region: region.code, website: honeypot.current?.value ?? "" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setState("success");
+      } else {
+        setSendError(data.error || "We couldn't send your message. Please try again.");
+        setState("idle");
+      }
+    } catch {
+      setSendError(`We couldn't send your message. Please check your connection, or email ${region.email}.`);
       setState("idle");
     }
   };
@@ -113,7 +117,9 @@ export default function ContactPage() {
             ) : (
               <>
                 <h2 data-no-reveal className="text-3xl font-extrabold tracking-[-0.04em]">Send a message</h2>
-                <form onSubmit={submit} noValidate aria-label="Contact form" className="mt-8">
+                <form onSubmit={submit} noValidate aria-label="Contact form" className="relative mt-8">
+                  {/* Spam trap: hidden from people, often filled in by bots. */}
+                  <input ref={honeypot} type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-px w-px opacity-0" />
                   <div className="grid gap-5 sm:grid-cols-2">
                     <div>
                       <label htmlFor="c-name" className={labelCls}>Full name <span className="text-[#cc5500]" aria-hidden="true">*</span></label>
@@ -151,6 +157,7 @@ export default function ContactPage() {
                       <span className="text-[#cc5500]" aria-hidden="true">*</span> Required. We reply within 24 hours.
                     </p>
                   </div>
+                  {sendError && <p role="alert" className="mt-4 text-sm font-semibold text-[#a84600]">{sendError}</p>}
                 </form>
               </>
             )}
